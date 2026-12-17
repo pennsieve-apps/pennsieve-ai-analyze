@@ -76,11 +76,11 @@ parameters:
     type: number
     defaultValue: 200
     min: 0
-  - name: VP_PENNSIEVE_MCP_URL
-    label: Pennsieve MCP URL
-    description: URL of a pennsieve-mcp server; when set, the analyst also gets its Discover tools.
-    type: string
-    required: false
+  - name: VP_DISCOVER_TOOLS
+    label: Discover file tools
+    description: When true, the analyst can list, search and preview the published dataset's files, read FCS and EDF headers, and summarize tables, through tools that run inside the app. They use the public Discover API and need no login.
+    type: boolean
+    defaultValue: true
   - name: VP_MODEL_REASONING
     label: Reasoning model
     description: Pins the model for the methods critic (reasoning role). Leave empty to choose the strongest model the governor allows.

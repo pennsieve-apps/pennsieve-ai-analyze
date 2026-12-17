@@ -31,7 +31,10 @@ For each selected hypothesis:
    published to Discover and reachable from the compute node.)
 
 1. **Agentic Analyst** — a Claude Code session with Read/Write/Edit/Bash
-   tools, and the `pennsieve-mcp` Discover tools when the run provides one.
+   tools, and built-in tools for the published dataset's files (list, search,
+   preview, read FCS and EDF headers, summarize a table). The file tools use
+   the public Discover API and run inside the app; `VP_DISCOVER_TOOLS=0`
+   turns them off.
    The agent inspects the dataset(s) named in the hypothesis,
    writes a Jupyter notebook that tests the claim, runs it via
    papermill, and iterates on errors. The stage requires a successful SDK
