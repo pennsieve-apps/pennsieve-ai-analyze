@@ -140,7 +140,7 @@ def test_a_clean_notebook_that_analyzed_no_data_fails(monkeypatch, tmp_path):
     assert h.analysis_summary == ""
 
 
-def test_the_analyst_gets_the_pennsieve_tools_when_the_run_provides_them(monkeypatch, tmp_path):
+def test_the_analyst_gets_the_discover_file_tools_by_default(monkeypatch, tmp_path):
     seen = {}
 
     class Client:
@@ -156,19 +156,20 @@ def test_the_analyst_gets_the_pennsieve_tools_when_the_run_provides_them(monkeyp
         async def receive_response(self):
             yield SimpleNamespace(subtype="success", is_error=False, total_cost_usd=0.1, result="done", usage={})
     monkeypatch.setattr(claude_agent_sdk, "ClaudeSDKClient", Client)
-    monkeypatch.setenv("VP_PENNSIEVE_MCP_URL", "http://pennsieve-mcp:8090/mcp")
+    monkeypatch.delenv("VP_DISCOVER_TOOLS", raising=False)
     bb = Blackboard("q", "dataset")
     h = Hypothesis("H1", "claim", "rationale", [], "prediction", "experiment")
     asyncio.run(agentic_analyst.run(bb, h, workdir=tmp_path, model_id="m"))
     options = seen["options"]
-    assert options.mcp_servers == {"pennsieve": {"type": "http", "url": "http://pennsieve-mcp:8090/mcp"}}
+    server = options.mcp_servers["pennsieve"]
+    assert server["type"] == "sdk" and server["name"] == "pennsieve", "the tools run in-process"
     assert "read_discover_file_headers" in seen["prompt"]
     allow = asyncio.run(options.can_use_tool("mcp__pennsieve__list_discover_files", {}, None))
     deny = asyncio.run(options.can_use_tool("mcp__other__anything", {}, None))
     assert type(allow).__name__ == "PermissionResultAllow" and type(deny).__name__ == "PermissionResultDeny"
 
 
-def test_without_a_server_the_analyst_gets_no_mcp_tools(monkeypatch, tmp_path):
+def test_the_discover_file_tools_can_be_turned_off(monkeypatch, tmp_path):
     seen = {}
 
     class Client:
@@ -183,7 +184,7 @@ def test_without_a_server_the_analyst_gets_no_mcp_tools(monkeypatch, tmp_path):
         async def receive_response(self):
             yield SimpleNamespace(subtype="success", is_error=False, total_cost_usd=0.1, result="done", usage={})
     monkeypatch.setattr(claude_agent_sdk, "ClaudeSDKClient", Client)
-    monkeypatch.delenv("VP_PENNSIEVE_MCP_URL", raising=False)
+    monkeypatch.setenv("VP_DISCOVER_TOOLS", "0")
     h = Hypothesis("H1", "claim", "rationale", [], "prediction", "experiment")
     asyncio.run(agentic_analyst.run(Blackboard("q", "dataset"), h, workdir=tmp_path, model_id="m"))
     assert seen["options"].mcp_servers == {}

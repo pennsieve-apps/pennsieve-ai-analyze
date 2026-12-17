@@ -40,6 +40,7 @@ from pennsieve_ai_utils.backend import claude_code_env, llm_backend
 from pennsieve_ai_utils.blackboard import Blackboard, Hypothesis
 from pennsieve_ai_utils.llm import raw_io_enabled
 from pennsieve_ai_utils.models import OPUS_FALLBACKS
+from pennsieve_ai_utils.tools.discover_tools import sdk_mcp_server
 
 from analyze import data_staging
 
@@ -47,10 +48,16 @@ from analyze import data_staging
 # real-world data quirks; the agent should self-terminate well before.
 MAX_TURNS = int(os.environ.get("VP_ANALYZE_MAX_TURNS", "80"))
 
-# The pennsieve-mcp server, when the run provides one (VP_PENNSIEVE_MCP_URL).
-# Claude Code names its tools mcp__<server>__<tool>.
+# The public Discover file tools (list, search, preview, read headers, summarize
+# a table). They run inside this process, from pennsieve_ai_utils.tools.discover_tools,
+# so no separate server is needed. Claude Code names its tools mcp__<server>__<tool>.
 MCP_SERVER = "pennsieve"
 MCP_TOOL_PREFIX = f"mcp__{MCP_SERVER}__"
+
+
+def discover_tools_enabled() -> bool:
+    """On unless VP_DISCOVER_TOOLS is set to 0, false or no."""
+    return os.environ.get("VP_DISCOVER_TOOLS", "1").strip().lower() not in ("0", "false", "no")
 
 # The analyst's models when its first model refuses the task: the shared
 # Opus chain, newest first. Opus 5.5 refused seed 405; the older Opus models
@@ -122,7 +129,7 @@ async def run(
     # through the public Discover route. Raises DataStagingError if the
     # dataset cannot be reached, so the stage stops instead of guessing.
     staging = data_staging.stage(bb, hypothesis, hyp_workdir)
-    mcp_url = os.environ.get("VP_PENNSIEVE_MCP_URL", "").strip()
+    discover_tools = discover_tools_enabled()
     task_prompt = _build_task_prompt(bb, hypothesis, hyp_workdir, staging)
     print(
         f"  [agent] hypothesis {hypothesis.id}: model={model_id} cwd={hyp_workdir}",
@@ -134,13 +141,13 @@ async def run(
     async def _allow_all(tool_name, tool_input, context):
         if tool_name in {"Read", "Write", "Edit", "Bash", "NotebookEdit"}:
             return PermissionResultAllow()
-        if mcp_url and tool_name.startswith(MCP_TOOL_PREFIX):
+        if discover_tools and tool_name.startswith(MCP_TOOL_PREFIX):
             return PermissionResultAllow()
         return PermissionResultDeny(message="Tool is not enabled for this analysis")
 
     options = ClaudeAgentOptions(
-        # The pennsieve-mcp server's public Discover tools, when the run provides one.
-        mcp_servers={MCP_SERVER: {"type": "http", "url": mcp_url}} if mcp_url else {},
+        # The public Discover file tools, served in-process.
+        mcp_servers={MCP_SERVER: sdk_mcp_server(MCP_SERVER)} if discover_tools else {},
         model=model_id,
         max_turns=MAX_TURNS,
         # Broad allowed_tools entries bypass can_use_tool in the SDK.
@@ -356,7 +363,7 @@ def _build_task_prompt(bb: Blackboard, hypothesis: Hypothesis, workdir: Path,
                 + json.dumps(hypothesis.methods_critique, indent=2)
                 if hypothesis.methods_critique else "")
     data_access = data_staging.prompt_section(staging) if staging else ""
-    if os.environ.get("VP_PENNSIEVE_MCP_URL", "").strip():
+    if discover_tools_enabled():
         data_access += "\n\n" + PENNSIEVE_TOOLS_SECTION
     return f"""You are running a single analysis to test one hypothesis.
 
