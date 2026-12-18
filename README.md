@@ -247,3 +247,16 @@ successful SDK and notebook completion, and adds a bounded methods-revision
 gate with reviewable traces and snapshots. It requires the Anthropic
 1.x-compatible Governor transport from `pennsieve-llm` 0.6.1. The rerun will
 confirm the current Bedrock assignments.
+
+## Explore it with an AI assistant
+
+Tools such as Claude Code, Codex, or Cursor can read this repository for you. Open the tool in
+the cloned folder and ask in plain words. For example:
+
+> Read `README.md` and `src/analyze/agents/agentic_analyst.py`. Then explain what the analyst
+> must write down before it runs any test.
+
+> Open `src/analyze/agents/methods_critic.py` and list what the Methods Critic checks and what
+> its three verdicts mean.
+
+> Explain what happens when a hypothesis cannot be tested on the dataset.
